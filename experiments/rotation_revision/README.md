@@ -123,6 +123,42 @@ penggantian sampel acak atau skip pasien secara diam-diam.
 
 ## 3. Training DGX
 
+### Sekali jalan di background: audit sampai perbandingan
+
+Aktifkan environment Python DGX terlebih dahulu, lalu dari root repo:
+
+```bash
+python -m experiments.rotation_revision.auto_dgx \
+  --plan experiments/rotation_revision/plan.example.json \
+  --manifest /PATH/slices_confirmed.csv \
+  --data-root /raid/D13K48009/Clara/local_ct_workspace_full \
+  --dataset ct --gpu GPU_YANG_DIIZINKAN --tolerance 0.10 \
+  --output /PATH/rotation_auto_run_01 --background
+```
+
+Ganti path dan GPU sesuai data aktual. Manifest split/spacing tetap harus diisi
+sebelum peluncuran. Launcher membekukan input plan, menjalankan audit, capacity
+matching, preflight seluruh model, lalu training dan evaluasi setiap arm/seed,
+diakhiri perbandingan seluruh hasil. Pada contoh plan, 15 run diproses berurutan.
+Proses background memakai environment Python aktif dan tetap berjalan setelah
+terminal/SSH ditutup. Tidak perlu menunggu tiap run atau memulai evaluasi manual.
+
+Pantau hasil melalui:
+
+```bash
+tail -f /PATH/rotation_auto_run_01/pipeline.log
+cat /PATH/rotation_auto_run_01/status.json
+```
+
+Status akhir `COMPLETED` berarti seluruh pipeline berhasil; `FAILED` mencantumkan
+tahap dan error. Launcher berhenti pada kegagalan, tidak melewati run yang gagal.
+Output harus folder baru untuk mencegah dua proses menulis hasil yang sama.
+Tidak ada restart otomatis setelah reboot/OOM/terminasi paksa; periksa log dan
+gunakan prosedur resume manual di bawah dengan `plan_matched.json` serta output
+`/PATH/rotation_auto_run_01/runs`. Folder `comparison` berisi laporan akhir.
+
+### Menjalankan tahap secara manual
+
 Lima arm × tiga seed = 15 run per dataset pada contoh plan. Wrapper menjalankannya
 berurutan pada satu GPU yang dipilih. Tidak memulai eksperimen pada GPU otomatis.
 
