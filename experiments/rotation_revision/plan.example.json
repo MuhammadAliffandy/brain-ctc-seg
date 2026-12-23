@@ -1,0 +1,32 @@
+{
+  "protocol_id": "rotation_revision_matched_v1",
+  "preprocessing": "native_grid_joint_stack_minmax",
+  "optimizer": "AdamW",
+  "lr": 0.0001,
+  "weight_decay": 0.0001,
+  "epochs": 150,
+  "batch_size": 8,
+  "accumulation": 4,
+  "workers": 0,
+  "amp": false,
+  "scheduler_factor": 0.5,
+  "scheduler_patience": 10,
+  "min_lr": 0.0000001,
+  "class_weights": [1.0, 10.0],
+  "flip_p": 0.5,
+  "rotation_limit_deg": 15.0,
+  "rotation_p": 0.5,
+  "seeds": [42, 43, 44],
+  "threshold": 0.5,
+  "evaluation_angles": [0, 45, 90, 135, 180, 225, 270, 315],
+  "lesion_iou_threshold": 0.1,
+  "connectivity": 1,
+  "bootstrap_repeats": 1000,
+  "arms": {
+    "plain_no_rot": {"architecture": "plain_matched_unet", "slices": 3, "base_channels": 64, "rotation": false, "loss": "focal_dice_boundary"},
+    "plain_rot": {"architecture": "plain_matched_unet", "slices": 3, "base_channels": 64, "rotation": true, "loss": "focal_dice_boundary"},
+    "ct_se2_no_rot": {"architecture": "se2", "group_order": 8, "slices": 3, "base_channels": 32, "rotation": false, "loss": "focal_dice_boundary"},
+    "ct_se2_rot": {"architecture": "se2", "group_order": 8, "slices": 3, "base_channels": 32, "rotation": true, "loss": "focal_dice_boundary"},
+    "mod_se2_a2_rot": {"architecture": "se2", "group_order": 8, "slices": 1, "base_channels": 32, "rotation": true, "loss": "focal_dice"}
+  }
+}

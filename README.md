@@ -107,3 +107,14 @@ python paper_evalute/evaluate_trained_models.py --dataset ct
 python paper_evalute/evaluate_trained_models.py --dataset ctc
 ```
 *Hasil akan tersimpan sebagai CSV di directory home Anda.*
+
+## Eksperimen revisi: rotation equivariance
+
+Untuk CT-SE(2) versus pembanding Mod A2 di repo serta kontrol non-equivariant
+dengan/tanpa rotation augmentation, ikuti
+[panduan eksperimen DGX](experiments/rotation_revision/README.md).
+Paket baru mencakup audit manifest split/spacing, parameter matching, training/resume,
+evaluasi per sudut rotasi, volume fisik, dan perbandingan berpasangan antar-subjek.
+Semua kondisi dijalankan ulang dengan protokol bersama yang tercatat; checkpoint
+lama tidak diubah. Definisi Mod A2 lokal dan perbedaannya dari reproduksi paper
+dijelaskan dalam panduan tersebut.
