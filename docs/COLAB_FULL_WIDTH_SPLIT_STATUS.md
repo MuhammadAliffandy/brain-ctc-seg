@@ -1,5 +1,10 @@
 # Full-width Colab training and split readiness
 
+Update: the user has authorized a provisional scan-disjoint experiment.
+See `PROVISIONAL_SCAN_DISJOINT_RUN.md` for the new controlled run. The earlier
+patient-independent data limitation below still applies; it does not prevent
+the separately labeled provisional scope.
+
 ## Working runtime
 
 `experiments/rotation_revision/plan.colab_full_width.json` retains C8 base 32,
