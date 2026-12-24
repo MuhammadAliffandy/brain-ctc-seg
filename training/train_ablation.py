@@ -188,6 +188,15 @@ if __name__ == '__main__':
     
     train_df = df.sample(frac=0.85, random_state=42)
     val_df   = df.drop(train_df.index)
+    # This loader expands each selected folder to ALL of its NPY slices.
+    # A row-level split therefore cannot safely select the same folder twice.
+    overlap = set(train_df[pc]) & set(val_df[pc])
+    if overlap:
+        raise ValueError(
+            "Unsafe legacy split: train and validation select overlapping whole folders. "
+            "Training stopped before loading data. Use experiments.rotation_revision.run "
+            "with a sourced, grouped cohort manifest; folder names are not verified patient IDs."
+        )
 
     # Use the same hardcoded class weights as train_comparison_models.py for consistency
     class_weights = torch.tensor([1.0, 10.0], dtype=torch.float32).to(device)

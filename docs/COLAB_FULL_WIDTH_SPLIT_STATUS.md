@@ -25,6 +25,14 @@ These are runtime checks, not training results or steady-state benchmarks.
 Microbatch 8 failed with CUDA OOM both with checkpointing and with checkpointing
 plus expandable allocator segments. No architecture/input reduction was used.
 
+The final complete-window check also passed for both full-width architectures:
+16 microbatches (32 synthetic images) followed by one AdamW update, finite
+gradients, and exactly 16 BatchNorm counter increments rather than 32. Peak
+allocated memory was 5,151,023,616 bytes for C8 and 1,762,034,688 bytes for the
+CNN. The C8 window took 73.34 seconds including initialization; CNN took 10.10
+seconds. All 45 repository unit tests passed in the Colab Python-3.11 environment
+(the local environment skips two escnn-specific tests).
+
 ## Correct split construction
 
 `experiments/rotation_revision/split_cohort.py` operates before slice expansion:
@@ -76,6 +84,10 @@ do not establish NCCT status, target lesion definition, or cohort eligibility.
 The original three folders therefore cannot simply become three independent
 patient splits, and restricting to just the two routine-named volumes cannot
 produce three independent train/validation/test groups.
+
+The legacy `training/train_ablation.py` entry point now aborts before loading
+data whenever its row split selects overlapping folders. Historical source
+remains in Git; unsafe reruns no longer silently proceed through that path.
 
 No full clinical/paper training has been launched on an invented split. The
 runtime problem has a verified shared-protocol solution; patient-independent
