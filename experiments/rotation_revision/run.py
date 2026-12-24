@@ -62,6 +62,11 @@ def source_digest():
 def context(args):
     plan = read_plan(args.plan)
     rows = read_manifest(args.manifest, args.data_root, args.dataset)
+    proxies = any(r.get("identity_level") == "acquisition_proxy_not_patient" for r in rows)
+    if proxies and plan.get("result_scope") != "provisional_scan_disjoint":
+        raise ValueError("Acquisition proxies require explicit provisional scan-disjoint result scope")
+    if plan.get("result_scope") == "provisional_scan_disjoint" and any(r.get("result_scope") != "provisional_scan_disjoint" for r in rows):
+        raise ValueError("Provisional run requires an explicitly scoped manifest")
     audit = audit_data(rows)
     signatures = {"plan_sha256": sha256(args.plan), "manifest_sha256": sha256(args.manifest),
                   "data_sha256": audit["data_sha256"], "source_sha256": source_digest()}
@@ -197,6 +202,9 @@ def train(args):
                 scaler.update()
                 optimizer.zero_grad(set_to_none=True)
                 window_samples, updates = 0, updates + 1
+            if step == 0 or (step + 1) % 20 == 0 or step + 1 == len(loader):
+                print(json.dumps({"epoch": epoch+1, "batch": step+1, "batches": len(loader),
+                    "train_loss_so_far": total_loss / sample_count, "optimizer_updates": updates}), flush=True)
         score = validate(model, val_loader, device, plan)
         scheduler.step(score["iou"])
         state = {"identity": identity, "arm": arm, "model": model.state_dict(), "epoch": epoch+1,
@@ -294,11 +302,22 @@ def evaluate(args):
             "equivariance_mae": values["absolute_error_sum"] / values["valid_pixels"],
             "equivariance_relative_l2": float(np.sqrt(values["squared_error_sum"] / values["reference_squared_sum"])) if values["reference_squared_sum"] else None})
     output.mkdir(parents=True, exist_ok=True)
-    write_csv(output / "patient_metrics.csv", records)
+    provisional = plan.get("result_scope") == "provisional_scan_disjoint"
+    public_records = [{("scan_id" if k == "patient_id" else "acquisition_group" if k == "subject_id" else k): v
+                       for k, v in r.items()} for r in records] if provisional else records
+    write_csv(output / ("scan_metrics.csv" if provisional else "patient_metrics.csv"), public_records)
+    if provisional:
+        rotation_rows = [{("scan_id" if k == "patient_id" else k): v for k, v in r.items()} for r in rotation_rows]
     write_csv(output / "rotation_metrics.csv", rotation_rows)
+    native_summary = summarize(records)
+    if provisional:
+        native_summary["scan_mean_dice"] = native_summary.pop("patient_mean_dice")
     write_json(output / "summary.json", {"identity": identity, "checkpoint_sha256": sha256(checkpoint_path),
-        "split": args.split, "selected_epoch": saved["epoch"], "native_full_fov": summarize(records),
-        "subject_bootstrap_ci95": bootstrap_summary(records, plan["bootstrap_repeats"], args.seed),
+        "split": args.split, "selected_epoch": saved["epoch"], "native_full_fov": native_summary,
+        "result_scope": plan.get("result_scope", "subject_grouped_manifest"),
+        "subject_independence_verified": False if provisional else None,
+        "cohort_description": plan.get("cohort_description"),
+        "subject_bootstrap_ci95": {} if provisional else bootstrap_summary(records, plan["bootstrap_repeats"], args.seed),
         "rotation_protocol": "same central disk for all angles; images/probabilities bilinear; masks nearest; no test-time augmentation averaging",
         "equivariance_scope": "empirical output consistency for in-plane rotations, not a mathematical proof of full-network continuous SE(2) equivariance",
         "physical_metrics": "effective spacing supplied in manifest, not inferred from array dimensions",
@@ -344,7 +363,8 @@ def main():
             with torch.no_grad():
                 probability = predict(model, image.unsqueeze(0), device, plan["amp"])
             model.train()
-            loss = SharedLoss(arm["loss"], plan["class_weights"]).to(device)(model(image.unsqueeze(0).to(device)), target.unsqueeze(0).to(device))
+            with torch.autocast(device_type=device.type, enabled=plan["amp"] and device.type == "cuda"):
+                loss = SharedLoss(arm["loss"], plan["class_weights"]).to(device)(model(image.unsqueeze(0).to(device)), target.unsqueeze(0).to(device))
             if not torch.isfinite(loss):
                 raise FloatingPointError("Preflight loss is nonfinite")
             loss.backward()

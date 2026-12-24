@@ -18,6 +18,7 @@ def compare(root, plan, dataset, split, output):
         raise FileExistsError(output)
     run_rows, rotations, patient_scores, reference_identity = [], [], {}, None
     reference_packages = None
+    provisional = plan.get("result_scope") == "provisional_scan_disjoint"
     for arm in plan["arms"]:
         for seed in plan["seeds"]:
             folder = Path(root) / dataset / arm / f"seed_{seed}"
@@ -40,9 +41,10 @@ def compare(root, plan, dataset, split, output):
                 raise ValueError("Package versions differ between comparison runs")
             run_rows.append({"arm": arm, "seed": seed, "dataset": dataset,
                              "parameters": run_info["trainable_parameters"], **result["native_full_fov"]})
-            with (folder / f"evaluation_{split}" / "patient_metrics.csv").open(newline="") as handle:
+            with (folder / f"evaluation_{split}" / ("scan_metrics.csv" if provisional else "patient_metrics.csv")).open(newline="") as handle:
                 rows = list(csv.DictReader(handle))
-            patient_scores[(arm, seed)] = {r["patient_id"]: (r["subject_id"], float(r["dice"])) for r in rows}
+            patient_scores[(arm, seed)] = {r["scan_id" if provisional else "patient_id"]:
+                (r["acquisition_group" if provisional else "subject_id"], float(r["dice"])) for r in rows}
             with (folder / f"evaluation_{split}" / "rotation_metrics.csv").open(newline="") as handle:
                 rows = list(csv.DictReader(handle))
             for angle in plan["evaluation_angles"]:
@@ -78,15 +80,18 @@ def compare(root, plan, dataset, split, output):
                                   for seed in plan["seeds"]])
             subject_differences.setdefault(subject, []).append(float(difference))
         differences = np.array([np.mean(values) for values in subject_differences.values()])
-        draws = [float(rng.choice(differences, len(differences), replace=True).mean()) for _ in range(plan["bootstrap_repeats"])]
-        paired[name] = {"mean_subject_dice_difference": float(differences.mean()), "subjects": len(differences),
+        draws = [] if provisional else [float(rng.choice(differences, len(differences), replace=True).mean()) for _ in range(plan["bootstrap_repeats"])]
+        paired[name] = {"mean_acquisition_group_dice_difference" if provisional else "mean_subject_dice_difference": float(differences.mean()),
+            "acquisition_groups" if provisional else "subjects": len(differences),
             "ci95_lower": float(np.percentile(draws, 2.5)) if len(differences) > 1 and draws else None,
             "ci95_upper": float(np.percentile(draws, 97.5)) if len(differences) > 1 and draws else None}
     output.mkdir(parents=True)
-    write_csv(output / "clinical_by_run.csv", run_rows)
+    write_csv(output / ("provisional_by_run.csv" if provisional else "clinical_by_run.csv"), run_rows)
     write_csv(output / "rotation_by_run.csv", rotations)
     write_json(output / "paired_dice_differences.json", {"identity": reference_identity, "split": split, "contrasts": paired,
-        "ci_scope": "subject-cluster bootstrap after averaging each scan over the registered training seeds; no p-values or multiplicity claim"})
+        "result_scope": plan.get("result_scope", "subject_grouped_manifest"),
+        "ci_scope": "not estimated: patient identity unavailable; provisional scan-disjoint comparison" if provisional else
+        "subject-cluster bootstrap after averaging each scan over the registered training seeds; no p-values or multiplicity claim"})
     summary = {}
     for arm in plan["arms"]:
         records = [r for r in run_rows if r["arm"] == arm]

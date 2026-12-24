@@ -38,6 +38,13 @@ def read_plan(path):
         raise ValueError("amp must be an explicit boolean")
     if type(plan.get("activation_checkpointing", False)) is not bool:
         raise ValueError("activation_checkpointing must be boolean and common to every arm")
+    if "result_scope" in plan and plan["result_scope"] != "provisional_scan_disjoint":
+        raise ValueError("Unrecognized explicit result scope")
+    if plan.get("result_scope") == "provisional_scan_disjoint":
+        if not plan.get("cohort_description") or plan["bootstrap_repeats"] != 0:
+            raise ValueError("Provisional scan-disjoint runs need a cohort description and disabled patient bootstrap")
+        if any(arm["loss"] != "focal_dice_boundary" for arm in plan["arms"].values()):
+            raise ValueError("Provisional controlled runs use the same loss in every arm, including Mod")
     for field in ["epochs", "batch_size", "accumulation", "scheduler_patience"]:
         if type(plan[field]) is not int or plan[field] <= 0:
             raise ValueError(f"{field} must be a positive integer")
