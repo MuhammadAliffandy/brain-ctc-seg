@@ -47,7 +47,7 @@ def seed_all(seed):
 
 def package_versions():
     versions = {}
-    for name in ["torch", "numpy", "scipy", "opencv-python", "escnn"]:
+    for name in ["torch", "numpy", "scipy", "opencv-python", "opencv-python-headless", "escnn", "albumentations"]:
         try:
             versions[name] = importlib.metadata.version(name)
         except importlib.metadata.PackageNotFoundError:
@@ -80,7 +80,8 @@ def dataset_for(plan, arm, rows, split, seed):
     return SliceDataset(rows, split, arm["slices"], seed,
                         rotation_limit=plan["rotation_limit_deg"] if arm["rotation"] else 0,
                         rotation_p=plan["rotation_p"] if train and arm["rotation"] else 0,
-                        flip_p=plan["flip_p"] if train else 0)
+                        flip_p=plan["flip_p"] if train else 0,
+                        augmentation=plan.get("augmentation") if plan["preprocessing"] == "a8_clahe_controlled_v1" else None)
 
 
 def predict(model, images, device, amp):

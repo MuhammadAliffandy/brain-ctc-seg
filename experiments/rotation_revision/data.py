@@ -10,6 +10,8 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from .augmentation import a8_transform
+
 
 def sha256(path):
     digest = hashlib.sha256()
@@ -104,7 +106,7 @@ def rotate_array(array, angle, nearest=False):
 
 
 class SliceDataset(Dataset):
-    def __init__(self, rows, split, slices, seed, rotation_limit=0, rotation_p=0, flip_p=0):
+    def __init__(self, rows, split, slices, seed, rotation_limit=0, rotation_p=0, flip_p=0, augmentation=None):
         self.scans = {}
         for row in rows:
             if row["split"] == split:
@@ -112,6 +114,7 @@ class SliceDataset(Dataset):
         self.samples = [(p, i) for p, records in self.scans.items() for i in range(len(records))]
         self.slices, self.seed, self.epoch = slices, seed, 0
         self.rotation_limit, self.rotation_p, self.flip_p = rotation_limit, rotation_p, flip_p
+        self.augmentation, self.training = augmentation, split == "train"
 
     def __len__(self):
         return len(self.samples)
@@ -127,9 +130,16 @@ class SliceDataset(Dataset):
         image = (image - lo) / (hi - lo) if hi > lo else np.zeros_like(image)
         rng = np.random.default_rng(np.random.SeedSequence([self.seed, self.epoch, index]))
         flip, rotate, angle = rng.random(), rng.random(), rng.uniform(-self.rotation_limit, self.rotation_limit)
-        if flip < self.flip_p:
-            image, mask = np.flip(image, axis=1).copy(), np.flip(mask, axis=1).copy()
-        if rotate < self.rotation_p:
+        # The source-aligned profile uses the legacy order Rotate -> Flip -> Elastic -> CLAHE.
+        if self.augmentation and rotate < self.rotation_p:
             image = rotate_array(image, angle)
             mask = rotate_array(mask.astype(np.uint8), angle, nearest=True).astype(np.int64)
+        if flip < self.flip_p:
+            image, mask = np.flip(image, axis=1).copy(), np.flip(mask, axis=1).copy()
+        if not self.augmentation and rotate < self.rotation_p:
+            image = rotate_array(image, angle)
+            mask = rotate_array(mask.astype(np.uint8), angle, nearest=True).astype(np.int64)
+        if self.augmentation:
+            augmentation_seed = int(np.random.SeedSequence([self.seed, self.epoch if self.training else 0, index, 8008]).generate_state(1)[0])
+            image, mask = a8_transform(image, mask, self.augmentation, self.training, augmentation_seed)
         return torch.from_numpy(np.ascontiguousarray(image.transpose(2, 0, 1))), torch.from_numpy(mask.copy()), patient, center

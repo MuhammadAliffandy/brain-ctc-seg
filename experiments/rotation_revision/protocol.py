@@ -17,8 +17,23 @@ def read_plan(path):
                 "connectivity", "bootstrap_repeats", "arms", "amp"}
     if required - plan.keys():
         raise ValueError(f"Missing plan fields: {sorted(required - plan.keys())}")
-    if plan["preprocessing"] != "native_grid_joint_stack_minmax" or plan["optimizer"] != "AdamW":
+    if plan["preprocessing"] not in ["native_grid_joint_stack_minmax", "a8_clahe_controlled_v1"] or plan["optimizer"] != "AdamW":
         raise ValueError("Unsupported preprocessing or optimizer")
+    if plan["preprocessing"] == "a8_clahe_controlled_v1":
+        spec = plan.get("augmentation", {})
+        expected = {"elastic_p", "elastic_alpha", "elastic_sigma", "clahe_train_p", "clahe_train_clip", "clahe_eval_clip", "clahe_tiles"}
+        if set(spec) != expected:
+            raise ValueError("Specify every parameter of the registered A8 augmentation")
+        if any(not 0 <= spec[key] <= 1 for key in ["elastic_p", "clahe_train_p"]):
+            raise ValueError("Invalid augmentation probabilities")
+        if any(not 0 < spec[key] < float('inf') for key in ["elastic_alpha", "elastic_sigma", "clahe_eval_clip"]):
+            raise ValueError("Invalid augmentation magnitude")
+        if len(spec["clahe_train_clip"]) != 2 or not 0 < spec["clahe_train_clip"][0] <= spec["clahe_train_clip"][1] < float('inf'):
+            raise ValueError("Specify a valid training CLAHE range")
+        if len(spec["clahe_tiles"]) != 2 or any(type(v) is not int or v < 1 for v in spec["clahe_tiles"]):
+            raise ValueError("Invalid CLAHE tile grid")
+    elif "augmentation" in plan:
+        raise ValueError("Augmentation settings cannot be silently ignored by the minmax profile")
     if type(plan["amp"]) is not bool:
         raise ValueError("amp must be an explicit boolean")
     for field in ["epochs", "batch_size", "accumulation", "scheduler_patience"]:
@@ -53,6 +68,10 @@ def read_plan(path):
             raise ValueError("Unsupported loss")
         if arm["architecture"] == "se2" and arm["group_order"] not in [4, 8]:
             raise ValueError("Supported finite rotation groups: C4 or C8")
+        if arm.get("initialization_backend", "escnn_default") not in ["escnn_default", "escnn_block_he_v1"]:
+            raise ValueError("Unsupported initialization backend")
+        if "initialization_backend" in arm and arm["architecture"] != "se2":
+            raise ValueError("escnn initialization backend is valid only for SE2 models")
     expected = {"plain_no_rot": ("plain_matched_unet", False), "plain_rot": ("plain_matched_unet", True),
                 "ct_se2_no_rot": ("se2", False), "ct_se2_rot": ("se2", True)}
     for name, (architecture, rotation) in expected.items():
@@ -74,6 +93,9 @@ class SharedLoss(nn.Module):
         self.register_buffer("class_weights", torch.tensor(class_weights, dtype=torch.float32))
 
     def forward(self, logits, mask):
+        # A full 512×512 grid can overflow fp16 probability sums in Dice.
+        # Keep the shared loss reductions in float32 for every arm under AMP.
+        logits = logits.float()
         ce = F.cross_entropy(logits, mask, reduction="none")
         focal = (.75 * (1 - torch.exp(-ce)) ** 3 * ce).mean()
         probability = logits.softmax(1)[:, 1]

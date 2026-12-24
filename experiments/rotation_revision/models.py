@@ -127,5 +127,11 @@ def build_model(arm):
     if arm["architecture"] == "plain_matched_unet":
         return PlainMatchedUNet(arm["slices"], arm["base_channels"])
     if arm["architecture"] == "se2":
+        if arm.get("initialization_backend") == "escnn_block_he_v1":
+            from .initialization import memory_bounded_he
+            with memory_bounded_he():
+                return equivariant_model(arm["slices"], arm["base_channels"], arm["group_order"])
+        if arm.get("initialization_backend", "escnn_default") != "escnn_default":
+            raise ValueError("Unknown initialization backend")
         return equivariant_model(arm["slices"], arm["base_channels"], arm["group_order"])
     raise ValueError(f"Unsupported architecture: {arm['architecture']}")
