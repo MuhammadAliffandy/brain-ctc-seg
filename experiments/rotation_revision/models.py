@@ -3,6 +3,8 @@
 import torch
 from torch import nn
 
+from .memory import stage
+
 
 class PlainDouble(nn.Module):
     def __init__(self, incoming, outgoing):
@@ -45,12 +47,13 @@ class PlainMatchedUNet(nn.Module):
         self.outc = nn.Conv2d(base, 2, 1)
 
     def forward(self, x):
-        skips = [self.inc(x)]
+        enabled = getattr(self, "activation_checkpointing", False)
+        skips = [stage(self.inc, x, enabled=enabled)]
         for i in range(4):
-            skips.append(getattr(self, f"down{i+1}")(skips[-1]))
+            skips.append(stage(getattr(self, f"down{i+1}"), skips[-1], enabled=enabled))
         x = skips[-1]
         for i in range(4):
-            x = getattr(self, f"up{i+1}")(x, skips[-2-i])
+            x = stage(getattr(self, f"up{i+1}"), x, skips[-2-i], enabled=enabled)
         return self.outc(x)
 
 
@@ -112,12 +115,13 @@ def equivariant_model(channels, base, group_order):
             self.outc = OutConv(features[0])
 
         def forward(self, x):
-            skips = [self.inc(enn.GeometricTensor(x, self.feat_type_in))]
+            enabled = getattr(self, "activation_checkpointing", False)
+            skips = [stage(self.inc, enn.GeometricTensor(x, self.feat_type_in), enabled=enabled)]
             for i in range(4):
-                skips.append(getattr(self, f"down{i+1}")(skips[-1]))
+                skips.append(stage(getattr(self, f"down{i+1}"), skips[-1], enabled=enabled))
             x = skips[-1]
             for i in range(4):
-                x = getattr(self, f"up{i+1}")(x, skips[-2-i])
+                x = stage(getattr(self, f"up{i+1}"), x, skips[-2-i], enabled=enabled)
             return self.outc(x).tensor
 
     return SE2_CNNET()

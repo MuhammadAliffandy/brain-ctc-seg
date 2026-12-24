@@ -36,6 +36,8 @@ def read_plan(path):
         raise ValueError("Augmentation settings cannot be silently ignored by the minmax profile")
     if type(plan["amp"]) is not bool:
         raise ValueError("amp must be an explicit boolean")
+    if type(plan.get("activation_checkpointing", False)) is not bool:
+        raise ValueError("activation_checkpointing must be boolean and common to every arm")
     for field in ["epochs", "batch_size", "accumulation", "scheduler_patience"]:
         if type(plan[field]) is not int or plan[field] <= 0:
             raise ValueError(f"{field} must be a positive integer")

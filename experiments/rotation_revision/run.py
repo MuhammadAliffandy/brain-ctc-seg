@@ -121,6 +121,7 @@ def train(args):
     seed_all(args.seed)
     device = ensure_device(args.device)
     model = build_model(arm).to(device)
+    model.activation_checkpointing = plan.get("activation_checkpointing", False)
     params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     if args.arm in ["ct_se2_rot", "ct_se2_no_rot", "plain_rot", "plain_no_rot"]:
         reference = capacity["reference_parameters"]
@@ -235,6 +236,7 @@ def evaluate(args):
         raise ValueError("Evaluation refused: Python package versions changed since training")
     seed_all(args.seed)
     model = build_model(arm).to(device).eval()
+    model.activation_checkpointing = plan.get("activation_checkpointing", False)
     model.load_state_dict(saved["model"], strict=True)
     dataset = dataset_for(plan, arm, rows, args.split, args.seed)
     clean, rotated = {}, {}
