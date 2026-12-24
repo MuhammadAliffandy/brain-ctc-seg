@@ -103,3 +103,34 @@ Before launch, all 48 unit tests passed in the Colab Python-3.11 environment,
 including original-NIfTI preparation/frozen-cache regeneration and scoped
 training/evaluation/aggregation fixtures. Those fixtures and the synthetic GPU
 preflights are tests, not the experiment's observed segmentation results.
+
+## Verified live launch (2026-12-24)
+
+The original-data cohort was successfully frozen and the manifest audit passed:
+
+| Split | Scans | Complete-volume slices |
+|---|---:|---:|
+| Train | 18 | 4,411 |
+| Validation | 3 | 694 |
+| Test | 3 | 734 |
+| Total | 24 | 5,839 |
+
+The realized counts follow acquisition-day grouping, not independent slice
+sampling. Manifest SHA256:
+`c0b39cbd095eefc652b07548d1fe426f32cae0df27de812453ba0083b8391104`.
+Data SHA256:
+`68fd2912e57a4cd43229f07399a93ab6289cc5e6724bf215a951ff667fff7f89`.
+
+Actual data training was observed at `TRAINING/ct_se2_no_rot/seed_42`, epoch
+1/150, batch 40/2,206, with two optimizer windows logged. Training loss averaged
+2.920559 over those batches, GPU utilization was 98%, and nvidia-smi reported
+5,759 MiB used on the Tesla T4. This is a startup/progress observation, not a
+test Dice score, convergence claim, or evidence that all queued runs finished.
+The worker remains in the allocated Colab runtime; epoch checkpoints will be
+written to Drive after validation. The initial epoch is not yet checkpointed
+at this observation, so an interruption now would restart that epoch.
+
+The connected notebook has a concise refresh-only dashboard in cell 33, in
+addition to the launch/resume cell 31 and raw monitor cell 32. The later cohort
+audit cell writes `independent_cohort_check.json` on Drive. No final test scores
+are reported at launch.
