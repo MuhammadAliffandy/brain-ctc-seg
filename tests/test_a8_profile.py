@@ -21,6 +21,16 @@ class A8ProfileTests(unittest.TestCase):
         self.assertEqual(self.plan["batch_size"] * self.plan["accumulation"], 32)
         self.assertEqual(self.plan["evaluation_angles"], [0, 15, 45, 90, 135, 180])
 
+    def test_colab_plan_preserves_capacity_and_uses_one_common_memory_protocol(self):
+        plan = read_plan('experiments/rotation_revision/plan.colab_full_width.json')
+        self.assertEqual(plan['batch_size'], 2)
+        self.assertEqual(plan['accumulation'], 16)
+        self.assertTrue(plan['activation_checkpointing'])
+        self.assertEqual(plan['epochs'], self.plan['epochs'])
+        self.assertEqual(plan['arms'], self.plan['arms'])
+        self.assertEqual(plan['capacity_match']['plain_width'], 74)
+        self.assertLess(plan['capacity_match']['ratio'], 1.01)
+
     def test_eval_clahe_is_deterministic_and_preserves_mask(self):
         image = np.random.default_rng(42).random((32, 32, 3), dtype=np.float32)
         mask = np.zeros((32, 32), np.int64); mask[8:16, 8:16] = 1

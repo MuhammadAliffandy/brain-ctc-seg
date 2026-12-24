@@ -335,6 +335,7 @@ def main():
             arm = plan["arms"][name]
             seed_all(plan["seeds"][0])
             model = build_model(arm).to(device).eval()
+            model.activation_checkpointing = plan.get("activation_checkpointing", False)
             image, target, _, _ = dataset_for(plan, arm, rows, "validation", plan["seeds"][0])[0]
             if device.type == "cuda":
                 torch.cuda.reset_peak_memory_stats(device)

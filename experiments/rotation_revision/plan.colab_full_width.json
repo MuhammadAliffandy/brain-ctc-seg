@@ -1,0 +1,130 @@
+{
+  "protocol_id": "a8_aligned_colab_full_width_batch2_v1",
+  "preprocessing": "a8_clahe_controlled_v1",
+  "optimizer": "AdamW",
+  "lr": 0.0001,
+  "weight_decay": 0.0001,
+  "epochs": 150,
+  "batch_size": 2,
+  "accumulation": 16,
+  "workers": 0,
+  "amp": true,
+  "scheduler_factor": 0.5,
+  "scheduler_patience": 10,
+  "min_lr": 1e-07,
+  "class_weights": [
+    1.0,
+    10.0
+  ],
+  "flip_p": 0.5,
+  "rotation_limit_deg": 25.0,
+  "rotation_p": 0.8,
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "threshold": 0.5,
+  "evaluation_angles": [
+    0,
+    15,
+    45,
+    90,
+    135,
+    180
+  ],
+  "lesion_iou_threshold": 0.1,
+  "connectivity": 1,
+  "bootstrap_repeats": 1000,
+  "augmentation": {
+    "elastic_p": 0.2,
+    "elastic_alpha": 1.0,
+    "elastic_sigma": 50.0,
+    "clahe_train_p": 0.5,
+    "clahe_train_clip": [
+      1.0,
+      4.0
+    ],
+    "clahe_eval_clip": 4.0,
+    "clahe_tiles": [
+      8,
+      8
+    ]
+  },
+  "provenance": {
+    "source": "training/train_ablation.py: A8 (full C8 3-slice boundary model)",
+    "exact_historical_replay": false,
+    "changes": [
+      "Explicit disjoint subject/scan manifest replaces unsafe CSV row split",
+      "All controlled models rerun under the same pipeline",
+      "Fixed 150 epochs across models; legacy patience-20 early stop is disabled",
+      "Deterministic eval CLAHE clip=4; transform library version fixed",
+      "Explicit float-to-uint8 rounding for CLAHE; old package versions unavailable",
+      "RNG streams paired across augmentation switches; no test tuning",
+      "Partial accumulation window uses actual sample count",
+      "Colab common microbatch 2, accumulation 16, stage activation checkpointing with BatchNorm buffer restoration; not historical batch-8 replay"
+    ],
+    "memory_policy": "Full width and native grid retained. Every arm uses batch 2 and accumulation 16. Effective batch 32 does not reproduce historical batch-8 BatchNorm statistics. The controlled comparators must all be rerun.",
+    "capacity_measurement": {
+      "escnn": "1.0.11",
+      "ct_c8_base32_parameters": 41834882,
+      "plain_width": 74,
+      "plain_parameters": 41956448,
+      "parameter_ratio": 1.0029058525849315,
+      "evidence": "Colab synthetic full-width preflight; no training metrics"
+    },
+    "readiness": "Runtime verified on T4; no valid patient/cohort manifest recovered yet. This plan alone does not authorize a patient-independent paper claim."
+  },
+  "arms": {
+    "ct_se2_no_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 3,
+      "base_channels": 32,
+      "rotation": false,
+      "loss": "focal_dice_boundary",
+      "initialization_backend": "escnn_block_he_v1"
+    },
+    "ct_se2_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 3,
+      "base_channels": 32,
+      "rotation": true,
+      "loss": "focal_dice_boundary",
+      "initialization_backend": "escnn_block_he_v1"
+    },
+    "plain_no_rot": {
+      "architecture": "plain_matched_unet",
+      "slices": 3,
+      "base_channels": 74,
+      "rotation": false,
+      "loss": "focal_dice_boundary"
+    },
+    "plain_rot": {
+      "architecture": "plain_matched_unet",
+      "slices": 3,
+      "base_channels": 74,
+      "rotation": true,
+      "loss": "focal_dice_boundary"
+    },
+    "mod_se2_a2_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 1,
+      "base_channels": 32,
+      "rotation": true,
+      "loss": "focal_dice",
+      "initialization_backend": "escnn_block_he_v1"
+    }
+  },
+  "activation_checkpointing": true,
+  "capacity_match": {
+    "reference_arm": "ct_se2_rot",
+    "reference_parameters": 41834882,
+    "plain_parameters": 41956448,
+    "plain_width": 74,
+    "ratio": 1.0029058525849315,
+    "tolerance": 0.01
+  }
+}
