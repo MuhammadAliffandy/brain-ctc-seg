@@ -19,7 +19,7 @@ def block_he_variances(manager):
     outputs = Counter(representation.name for representation in manager._out_reprs)
     input_kinds, basis_count, attributes = defaultdict(set), Counter(), {}
     for pair in manager._representations_pairs:
-        block = getattr(manager, "block_expansion_" + manager._escape_pair(pair))
+        block = getattr(manager, f"block_expansion_{manager._escape_pair(pair)}")
         attrs = list(block.get_basis_info())
         attributes[pair] = attrs
         for attr in attrs:
