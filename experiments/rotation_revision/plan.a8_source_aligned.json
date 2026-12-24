@@ -11,14 +11,28 @@
   "amp": true,
   "scheduler_factor": 0.5,
   "scheduler_patience": 10,
-  "min_lr": 0.0000001,
-  "class_weights": [1.0, 10.0],
+  "min_lr": 1e-07,
+  "class_weights": [
+    1.0,
+    10.0
+  ],
   "flip_p": 0.5,
   "rotation_limit_deg": 25.0,
   "rotation_p": 0.8,
-  "seeds": [42, 43, 44],
+  "seeds": [
+    42,
+    43,
+    44
+  ],
   "threshold": 0.5,
-  "evaluation_angles": [0, 15, 45, 90, 135, 180],
+  "evaluation_angles": [
+    0,
+    15,
+    45,
+    90,
+    135,
+    180
+  ],
   "lesion_iou_threshold": 0.1,
   "connectivity": 1,
   "bootstrap_repeats": 1000,
@@ -27,9 +41,15 @@
     "elastic_alpha": 1.0,
     "elastic_sigma": 50.0,
     "clahe_train_p": 0.5,
-    "clahe_train_clip": [1.0, 4.0],
+    "clahe_train_clip": [
+      1.0,
+      4.0
+    ],
     "clahe_eval_clip": 4.0,
-    "clahe_tiles": [8, 8]
+    "clahe_tiles": [
+      8,
+      8
+    ]
   },
   "provenance": {
     "source": "training/train_ablation.py: A8 (full C8 3-slice boundary model)",
@@ -43,13 +63,57 @@
       "RNG streams paired across augmentation switches; no test tuning",
       "Partial accumulation window uses actual sample count"
     ],
-    "memory_policy": "Do not reduce model width or grid. Changing microbatch affects BatchNorm even if effective batch remains 32; record and rerun every comparator under a new plan."
+    "memory_policy": "Do not reduce model width or grid. Changing microbatch affects BatchNorm even if effective batch remains 32; record and rerun every comparator under a new plan.",
+    "capacity_measurement": {
+      "escnn": "1.0.11",
+      "ct_c8_base32_parameters": 41834882,
+      "plain_width": 74,
+      "plain_parameters": 41956448,
+      "parameter_ratio": 1.0029058525849315,
+      "evidence": "Colab synthetic full-width preflight; no training metrics"
+    }
   },
   "arms": {
-    "ct_se2_no_rot": {"architecture": "se2", "group_order": 8, "slices": 3, "base_channels": 32, "rotation": false, "loss": "focal_dice_boundary", "initialization_backend": "escnn_block_he_v1"},
-    "ct_se2_rot": {"architecture": "se2", "group_order": 8, "slices": 3, "base_channels": 32, "rotation": true, "loss": "focal_dice_boundary", "initialization_backend": "escnn_block_he_v1"},
-    "plain_no_rot": {"architecture": "plain_matched_unet", "slices": 3, "base_channels": 64, "rotation": false, "loss": "focal_dice_boundary"},
-    "plain_rot": {"architecture": "plain_matched_unet", "slices": 3, "base_channels": 64, "rotation": true, "loss": "focal_dice_boundary"},
-    "mod_se2_a2_rot": {"architecture": "se2", "group_order": 8, "slices": 1, "base_channels": 32, "rotation": true, "loss": "focal_dice", "initialization_backend": "escnn_block_he_v1"}
+    "ct_se2_no_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 3,
+      "base_channels": 32,
+      "rotation": false,
+      "loss": "focal_dice_boundary",
+      "initialization_backend": "escnn_block_he_v1"
+    },
+    "ct_se2_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 3,
+      "base_channels": 32,
+      "rotation": true,
+      "loss": "focal_dice_boundary",
+      "initialization_backend": "escnn_block_he_v1"
+    },
+    "plain_no_rot": {
+      "architecture": "plain_matched_unet",
+      "slices": 3,
+      "base_channels": 74,
+      "rotation": false,
+      "loss": "focal_dice_boundary"
+    },
+    "plain_rot": {
+      "architecture": "plain_matched_unet",
+      "slices": 3,
+      "base_channels": 74,
+      "rotation": true,
+      "loss": "focal_dice_boundary"
+    },
+    "mod_se2_a2_rot": {
+      "architecture": "se2",
+      "group_order": 8,
+      "slices": 1,
+      "base_channels": 32,
+      "rotation": true,
+      "loss": "focal_dice",
+      "initialization_backend": "escnn_block_he_v1"
+    }
   }
 }
